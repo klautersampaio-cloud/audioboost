@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>AudioBoost & Spy Mic — Amplificador Ambiente & Escuta Bluetooth</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            tactical: {
+              bg: '#080b11',
+              surface: '#101622',
+              card: '#161e2e',
+              border: '#243047',
+              accent: '#10b981',
+              accentHover: '#059669',
+              cyan: '#06b6d4',
+              amber: '#f59e0b',
+              danger: '#ef4444'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Estilização customizada tática para controles deslizantes e animações */
+    body {
+      background-color: #080b11;
+      color: #e2e8f0;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: contain;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -7px;
+      background-color: #10b981;
+      height: 22px;
+      width: 22px;
+      border-radius: 50%;
+      border: 2px solid #ecfdf5;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.65);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+      background-color: #34d399;
+    }
+
+    input[type="range"].cyan-slider::-webkit-slider-thumb {
+      background-color: #06b6d4;
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.65);
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.75; }
+      70% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1.18); opacity: 0; }
+    }
+
+    .active-pulse::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: inherit;
+      border: 2px solid #10b981;
+      animation: pulse-ring 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+      pointer-events: none;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0f17; }
+    ::-webkit-scrollbar-thumb { background: #243047; border-radius: 4px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Barra de Notificação Flutuante (Toast) -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 md:left-auto md:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Cabeçalho Superior -->
+  <header class="sticky top-0 z-30 bg-tactical-surface/90 backdrop-blur-md border-b border-tactical-border">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div id="status-badge-icon" class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shadow-inner">
+          <!-- Ícone Onda Sonora SVG -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">AudioBoost <span class="text-emerald-400">&amp;</span> Spy Mic</h1>
+            <span class="hidden sm:inline-block text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">PWA v2.4</span>
+          </div>
+          <p class="text-xs text-slate-400">Amplificador Ambiente &amp; Escuta Bluetooth TWS</p>
+        </div>
+      </div>
+
+      <!-- Indicadores de Status e Latência -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="hidden sm:flex flex-col items-end text-right">
+          <span class="text-[10px] uppercase tracking-wider text-slate-400 font-mono">Latência Est.</span>
+          <span id="latency-display" class="text-xs font-mono font-bold text-cyan-400">-- ms</span>
+        </div>
+        <div id="live-status-pill" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700 text-xs font-medium text-slate-400">
+          <span id="live-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600"></span>
+          <span id="live-status-text">Em Espera</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-5 space-y-5">
+
+    <!-- Painel Global: VU Meter em Tempo Real + Botão Master -->
+    <section class="bg-tactical-surface border border-tactical-border rounded-2xl p-4 sm:p-5 shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+        <div class="flex items-center justify-between sm:justify-start gap-3">
+          <div>
+            <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 block">Monitor de Captação (VU Meter)</span>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="db-readout" class="font-mono text-2xl sm:text-3xl font-bold text-white">-60.0</span>
+              <span class="text-xs font-mono text-slate-400">dBFS</span>
+              <span id="limiter-indicator" class="hidden text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">Limiter Ativo</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botão Principal Ligar / Desligar Captação -->
+        <div class="flex items-center gap-2.5">
+          <button id="btn-refresh-devices" title="Atualizar lista de microfones e saídas" class="p-3.5 rounded-xl bg-tactical-card hover:bg-slate-800 border border-tactical-border text-slate-300 transition active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+          </button>
+
+          <button id="btn-toggle-audio" class="relative flex-1 sm:flex-initial flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl font-bold text-sm sm:text-base bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/50 transition active:scale-98">
+            <svg id="icon-power" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5.636 5.636a9 9 0 1012.728 0M12 3v9" />
+            </svg>
+            <span id="btn-toggle-label">Ativar Amplificação</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas do VU Meter & Espectro -->
+      <div class="relative w-full h-24 sm:h-28 bg-tactical-bg rounded-xl border border-tactical-border overflow-hidden">
+        <canvas id="vu-canvas" class="w-full h-full block"></canvas>
+        <div id="canvas-overlay-hint" class="absolute inset-0 flex items-center justify-center bg-tactical-bg/70 backdrop-blur-[1px] text-xs sm:text-sm text-slate-400 font-medium px-4 text-center">
+          Toque em <strong class="text-emerald-400 mx-1">"Ativar Amplificação"</strong> para iniciar o processamento em tempo real
+        </div>
+      </div>
+
+      <!-- Seletor Rápido de Dispositivos (Entrada e Saída) -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+        <div class="bg-tactical-card/80 border border-tactical-border rounded-xl p-3">
+          <label for="select-mic" class="flex items-center justify-between text-xs font-semibold text-slate-300 mb-1.5">
+            <span class="flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/></svg>
+              Microfone de Captação (Entrada)
+            </span>
+            <span class="text-[10px] font-mono text-emerald-400/90">Recomendado: Mic do Celular/PC</span>
+          </label>
+          <select id="select-mic" class="w-full bg-tactical-bg border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
+            <option value="">Microfone Padrão do Sistema</option>
+          </select>
+        </div>
+
+        <div class="bg-tactical-card/80 border border-tactical-border rounded-xl p-3">
+          <label for="select-output" class="flex items-center justify-between text-xs font-semibold text-slate-300 mb-1.5">
+            <span class="flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/></svg>
+              Saída de Áudio (Fone Bluetooth)
+            </span>
+            <span id="sink-support-badge" class="text-[10px] font-mono text-slate-400">Bluetooth Pareado</span>
+          </label>
+          <select id="select-output" class="w-full bg-tactical-bg border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+            <option value="">Saída Padrão (Fone Bluetooth Conectado)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Alerta Dinâmico Anti-Microfonia (Feedback Acústico) -->
+      <div id="feedback-warning" class="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-200">
+        <svg class="w-5 h-5 text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+        </svg>
+        <div>
+          <strong class="text-amber-300">Evite apitos (Microfonia):</strong> Se você selecionar o microfone embutido do próprio <em>Geonav HarmonyWave</em> com ganho acima de 200%, o som dos fones pode vazar para o microfone. Para ganho alto, prefira usar o <strong>microfone do celular ou notebook</strong> como entrada e o fone apenas como saída.
+        </div>
+      </div>
+    </section>
+
+    <!-- Navegação entre os 2 Modos Principais -->
+    <nav class="grid grid-cols-2 gap-2.5 bg-tactical-surface p-1.5 rounded-2xl border border-tactical-border">
+      <button id="tab-mode-1" onclick="switchMainTab(1)" class="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2.5 py-3 px-3 rounded-xl font-semibold text-xs sm:text-sm bg-emerald-600 text-white shadow transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.348 14.651a3.75 3.75 0 010-5.303m5.304 0a3.75 3.75 0 010 5.303m-7.425 2.122a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.808-3.808-9.98 0-13.789m13.788 0c3.808 3.808 3.808 9.981 0 13.79M12 12h.008v.007H12V12zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+        </svg>
+        <span>1. Amplificador Ambiente</span>
+      </button>
+
+      <button id="tab-mode-2" onclick="switchMainTab(2)" class="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2.5 py-3 px-3 rounded-xl font-semibold text-xs sm:text-sm text-slate-400 hover:text-white hover:bg-tactical-card transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+        </svg>
+        <span>2. Escuta Remota (1 Lado Mic)</span>
+      </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- MODO 1: AMPLIFICADOR AMBIENTE (HEAR-THROUGH BOOST)                    -->
+    <!-- ===================================================================== -->
+    <section id="panel-mode-1" class="space-y-4">
+      <div class="bg-tactical-surface border border-tactical-border rounded-2xl p-4 sm:p-6 space-y-6">
+        
+        <!-- Controle Principal de Ganho (100% a 500%) -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-white">Amplificação de Captação (Gain Boost)</h2>
+              <p class="text-xs text-slate-400">Multiplica o volume dos sons baixos e conversas distantes</p>
+            </div>
+            <div class="text-right">
+              <span id="gain-value-badge" class="font-mono text-xl sm:text-2xl font-extrabold text-emerald-400">200%</span>
+              <span id="gain-multiplier-sub" class="block text-[11px] font-mono text-slate-400">(2.0x)</span>
+            </div>
+          </div>
+
+          <input id="slider-gain" type="range" min="100" max="500" step="10" value="200" class="w-full my-2" />
+          
+          <div class="flex justify-between text-[11px] font-mono text-slate-500 mt-1">
+            <span>100% (Normal)</span>
+            <span>200%</span>
+            <span>300%</span>
+            <span>400%</span>
+            <span class="text-amber-400">500% (Máx)</span>
+          </div>
+
+          <!-- Presets rápidos de Ganho -->
+          <div class="grid grid-cols-4 gap-2 mt-3">
+            <button onclick="setGainPreset(120)" class="py-2 px-2 rounded-lg bg-tactical-card hover:bg-slate-800 border border-tactical-border text-xs font-mono text-slate-300 transition">120% Suave</button>
+            <button onclick="setGainPreset(200)" class="py-2 px-2 rounded-lg bg-tactical-card hover:bg-slate-800 border border-tactical-border text-xs font-mono text-emerald-400 transition">200% Padrão</button>
+            <button onclick="setGainPreset(320)" class="py-2 px-2 rounded-lg bg-tactical-card hover:bg-slate-800 border border-tactical-border text-xs font-mono text-slate-300 transition">320% Sala</button>
+            <button onclick="setGainPreset(450)" class="py-2 px-2 rounded-lg bg-tactical-card hover:bg-slate-800 border border-tactical-border text-xs font-mono text-amber-400 transition">450% Turbo</button>
+          </div>
+        </div>
+
+        <hr class="border-tactical-border" />
+
+        <!-- Filtros DSP em Tempo Real (Realce de Voz & Limiter) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Toggle Realce de Voz Humana (300Hz - 3400Hz) -->
+          <div class="bg-tactical-card border border-tactical-border rounded-xl p-4 flex items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm text-white">Realce de Voz Humana</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">300Hz–3.4kHz</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Filtra zumbido grave de ar-condicionado/ventilador e destaca falas.</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input id="toggle-voice-boost" type="checkbox" checked class="sr-only peer" />
+              <div class="w-12 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-500"></div>
+            </label>
+          </div>
+
+          <!-- Toggle Proteção Auditiva (DynamicsCompressor / Limiter) -->
+          <div class="bg-tactical-card border border-tactical-border rounded-xl p-4 flex items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm text-white">Limiter Anti-Susto</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">Compressor</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Comprime automaticamente batidas de porta ou palmas para proteger seus ouvidos.</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input id="toggle-limiter" type="checkbox" checked class="sr-only peer" />
+              <div class="w-12 h-7 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-cyan-500"></div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Opções Avançadas de Captação do Hardware (Constraints) -->
+        <div class="bg-tactical-bg/80 border border-tactical-border rounded-xl p-4">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Filtros Nativos do Microfone (Hardware)</span>
+            <span class="text-[11px] text-slate-400">Aplicado ao reiniciar captação</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <label class="flex items-center gap-2.5 p-2.5 rounded-lg bg-tactical-card border border-tactical-border cursor-pointer">
+              <input id="chk-echo" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
+              <div>
+                <span class="font-semibold text-slate-200 block">Cancelamento de Eco</span>
+                <span class="text-[11px] text-slate-400">Reduz microfonia</span>
+              </div>
+            </label>
+
+            <label class="flex items-center gap-2.5 p-2.5 rounded-lg bg-tactical-card border border-tactical-border cursor-pointer">
+              <input id="chk-noise" type="checkbox" checked class="w-4 h-4 accent-emerald-500 rounded" />
+              <div>
+                <span class="font-semibold text-slate-200 block">Supressão de Chiado</span>
+                <span class="text-[11px] text-slate-400">Limpa ruído branco</span>
+              </div>
+            </label>
+
+            <label class="flex items-center gap-2.5 p-2.5 rounded-lg bg-tactical-card border border-tactical-border cursor-pointer">
+              <input id="chk-agc" type="checkbox" class="w-4 h-4 accent-emerald-500 rounded" />
+              <div>
+                <span class="font-semibold text-slate-200 block">AGC Automático</span>
+                <span class="text-[11px] text-slate-400">Nivelamento nativo</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Dica Específica Geonav HarmonyWave -->
+        <div class="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-500/25 flex items-start gap-3 text-xs text-slate-300">
+          <span class="text-emerald-400 font-bold text-base leading-none mt-0.5">💡</span>
+          <p>
+            <strong class="text-emerald-300">Dica para o Geonav HarmonyWave:</strong> Segure o toque no fone direito (R) por 2 segundos até ouvir a confirmação do <strong>Modo Ambiente</strong> nativo, ou deixe no modo normal caso queira apenas o áudio amplificado vindo do celular/PC com maior isolamento passivo.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- MODO 2: ESCUTA REMOTA / MICROFONE SEPARADO (1 LADO MIC + 1 LADO FONE) -->
+    <!-- ===================================================================== -->
+    <section id="panel-mode-2" class="hidden space-y-4">
+      
+      <!-- Explicação Técnica Clara sobre Fones TWS (Geonav HarmonyWave) -->
+      <div class="bg-tactical-surface border border-cyan-500/30 rounded-2xl p-4 sm:p-5">
+        <div class="flex items-start gap-3">
+          <div class="w-9 h-9 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0 mt-0.5">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+            </svg>
+          </div>
+          <div class="text-xs sm:text-sm text-slate-300 space-y-1.5">
+            <h3 class="font-bold text-white text-sm sm:text-base">Como funciona a separação "1 Lado Mic + 1 Lado Fone"?</h3>
+            <p class="text-slate-400 leading-relaxed">
+              Por padrão do protocolo Bluetooth TWS, os dois lados do <strong class="text-slate-200">HarmonyWave</strong> pareiam juntos no mesmo aparelho (perfil único HFP/A2DP). Se você afastar um lado mais de 10 metros, o sinal cai. Para resolver isso na prática, escolha um dos dois modos abaixo:
+            </p>
+          </div>
+        </div>
+
+        <!-- Seletor de Sub-modos -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4">
+          <button id="btn-submode-a" onclick="switchSubMode('A')" class="p-3.5 rounded-xl border-2 border-cyan-500 bg-cyan-500/10 text-left transition">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-mono uppercase font-bold text-cyan-400">Sub-modo A (Mais Simples)</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-semibold">1 Aparelho</span>
+            </div>
+            <div class="font-bold text-sm text-white">Celular na Mesa + 1 Lado no Ouvido</div>
+            <p class="text-xs text-slate-400 mt-1">Deixe o celular captando perto da conversa e ouça em apenas um lado do fone (L ou R) via Bluetooth.</p>
+          </button>
+
+          <button id="btn-submode-b" onclick="switchSubMode('B')" class="p-3.5 rounded-xl border border-tactical-border bg-tactical-card hover:border-slate-600 text-left transition">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-mono uppercase font-bold text-emerald-400">Sub-modo B (Longa Distância)</span>
+              <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">2 Aparelhos P2P</span>
+            </div>
+            <div class="font-bold text-sm text-white">Ponte Wi-Fi Direta (Celular → PC/Outro Cel)</div>
+            <p class="text-xs text-slate-400 mt-1">Transmite áudio ao vivo pela rede sem limite de distância do Bluetooth (WebRTC direto, sem servidor).</p>
+          </button>
+        </div>
+      </div>
+
+      <!-- SUB-MODO A: BALANÇO ESTÉREO L / R + CELULAR COMO MICROFONE -->
+      <div id="subpanel-a" class="bg-tactical-surface border border-tactical-border rounded-2xl p-4 sm:p-6 space-y-5">
+        <div>
+          <h3 class="text-base font-bold text-white">Direcionamento de Canal (Balanço L / R)</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Use apenas o lado esquerdo ou direito do fone no ouvido enquanto o celular fica na mesa captando o som.</p>
+        </div>
+
+        <!-- Botões de Canal L / Estéreo / R -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <button id="pan-left" onclick="setStereoPan(-1)" class="py-3.5 px-3 rounded-xl bg-tactical-card border border-tactical-border hover:border-cyan-500/50 text-center transition">
+            <span class="block font-mono text-base font-bold text-cyan-400">L</span>
+            <span class="text-[11px] text-slate-300">Só Esquerdo</span>
+          </button>
+          <button id="pan-center" onclick="setStereoPan(0)" class="py-3.5 px-3 rounded-xl bg-cyan-600/20 border-2 border-cyan-500 text-center transition">
+            <span class="block font-mono text-base font-bold text-white">L + R</span>
+            <span class="text-[11px] text-cyan-200">Ambos Lados</span>
+          </button>
+          <button id="pan-right" onclick="setStereoPan(1)" class="py-3.5 px-3 rounded-xl bg-tactical-card border border-tactical-border hover:border-cyan-500/50 text-center transition">
+            <span class="block font-mono text-base font-bold text-cyan-400">R</span>
+            <span class="text-[11px] text-slate-300">Só Direito</span>
+          </button>
+        </div>
+
+        <!-- Ajuste Fino de Balanço -->
+        <div>
+          <div class="flex justify-between text-xs font-mono text-slate-400 mb-1.5">
+            <span>100% Esquerdo (-1.0)</span>
+            <span id="pan-readout" class="text-cyan-400 font-bold">Centro (0.0)</span>
+            <span>100% Direito (+1.0)</span>
+          </div>
+          <input id="slider-pan" type="range" min="-1" max="1" step="0.1" value="0" class="w-full cyan-slider" />
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-tactical-card border border-tactical-border text-xs text-slate-300 space-y-1.5">
+          <strong class="text-white block">Passo a passo rápido:</strong>
+          <ol class="list-decimal list-inside space-y-1 text-slate-400">
+            <li>No topo da tela, verifique se o <strong>Microfone de Captação</strong> está marcado como o microfone do seu celular (e não o do fone).</li>
+            <li>Coloque apenas um lado do HarmonyWave no ouvido (guarde o outro no estojo).</li>
+            <li>Deixe o celular sobre a mesa onde deseja ouvir e toque em <strong>Ativar Amplificação</strong>.</li>
+          </ol>
+        </div>
+      </div>
+
+      <!-- SUB-MODO B: PONTE WEBRTC P2P ENTRE 2 DISPOSITIVOS (SEM SERVIDOR) -->
+      <div id="subpanel-b" class="hidden bg-tactical-surface border border-tactical-border rounded-2xl p-4 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-white">Ponte de Áudio P2P (2 Dispositivos)</h3>
+            <p class="text-xs text-slate-400">Conexão direta WebRTC ponto-a-ponto sem passar por nenhum servidor externo.</p>
+          </div>
+          <span id="webrtc-state-badge" class="self-start sm:self-auto text-xs font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Desconectado</span>
+        </div>
+
+        <!-- Escolha do Papel deste Dispositivo -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button id="role-tx-btn" onclick="setupWebRTCRole('transmitter')" class="p-4 rounded-xl bg-tactical-card hover:bg-slate-800 border border-emerald-500/40 text-left transition">
+            <div class="flex items-center gap-2 text-emerald-400 font-bold text-sm mb-1">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z"/></svg>
+              1. Este aparelho é o MICROFONE
+            </div>
+            <p class="text-xs text-slate-400">Fica no local captando o som e gera o <strong>Código de Oferta</strong> para enviar ao outro aparelho.</p>
+          </button>
+
+          <button id="role-rx-btn" onclick="setupWebRTCRole('receiver')" class="p-4 rounded-xl bg-tactical-card hover:bg-slate-800 border border-cyan-500/40 text-left transition">
+            <div class="flex items-center gap-2 text-cyan-400 font-bold text-sm mb-1">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/></svg>
+              2. Este aparelho é o RECEPTOR (Fone)
+            </div>
+            <p class="text-xs text-slate-400">Fica com você e o HarmonyWave. Cola o código do microfone e gera a <strong>Resposta</strong>.</p>
+          </button>
+        </div>
+
+        <!-- Área Dinâmica de Sinalização Manual (Copiar / Colar SDP Compactado) -->
+        <div id="webrtc-signaling-box" class="hidden space-y-4 pt-2 border-t border-tactical-border">
+          
+          <!-- Fluxo Transmissor -->
+          <div id="tx-flow" class="hidden space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-emerald-400 mb-1">Passo 1: Copie este Código de Oferta e envie para o aparelho com o fone (WhatsApp/Telegram/etc.):</label>
+              <div class="flex gap-2">
+                <textarea id="tx-offer-out" readonly rows="3" placeholder="Gerando código de conexão..." class="w-full bg-tactical-bg border border-slate-700 rounded-xl p-2.5 text-[11px] font-mono text-slate-300 focus:outline-none"></textarea>
+                <button onclick="copyField('tx-offer-out')" class="px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shrink-0 transition">Copiar</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Passo 2: Cole aqui o Código de Resposta gerado pelo aparelho receptor:</label>
+              <div class="flex gap-2">
+                <textarea id="tx-answer-in" rows="2" placeholder="Cole a resposta aqui..." class="w-full bg-tactical-bg border border-slate-700 rounded-xl p-2.5 text-[11px] font-mono text-slate-200 focus:border-emerald-500 focus:outline-none"></textarea>
+                <button onclick="finalizeTransmitter()" class="px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs shrink-0 transition">Conectar</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fluxo Receptor -->
+          <div id="rx-flow" class="hidden space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-cyan-400 mb-1">Passo 1: Cole aqui o Código de Oferta vindo do aparelho Microfone:</label>
+              <div class="flex gap-2">
+                <textarea id="rx-offer-in" rows="2" placeholder="Cole o código de oferta aqui..." class="w-full bg-tactical-bg border border-slate-700 rounded-xl p-2.5 text-[11px] font-mono text-slate-200 focus:border-cyan-500 focus:outline-none"></textarea>
+                <button onclick="processReceiverOffer()" class="px-4 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-semibold text-xs shrink-0 transition">Gerar Resposta</button>
+              </div>
+            </div>
+
+            <div id="rx-answer-container" class="hidden">
+              <label class="block text-xs font-semibold text-emerald-400 mb-1">Passo 2: Copie esta Resposta e mande de volta para o aparelho Microfone:</label>
+              <div class="flex gap-2">
+                <textarea id="rx-answer-out" readonly rows="3" class="w-full bg-tactical-bg border border-slate-700 rounded-xl p-2.5 text-[11px] font-mono text-slate-300 focus:outline-none"></textarea>
+                <button onclick="copyField('rx-answer-out')" class="px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shrink-0 transition">Copiar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <button onclick="resetWebRTC()" class="text-xs text-rose-400 hover:text-rose-300 underline">Encerrar / Reiniciar Ponte P2P</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Elemento de Áudio Oculto para Roteamento de Saída (setSinkId) e WebRTC -->
+  <audio id="output-audio-router" autoplay playsinline class="hidden"></audio>
+
+  <!-- Rodapé -->
+  <footer class="border-t border-tactical-border bg-tactical-surface/60 py-3 px-4 mt-6">
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+      <span>AudioBoost &amp; Spy Mic — Processamento 100% local via Web Audio API</span>
+      <span class="font-mono">Compatível com Geonav HarmonyWave &amp; TWS</span>
+    </div>
+  </footer>
+
+  <!-- Script Completo do Motor de Áudio DSP, VU Meter e WebRTC P2P -->
+  <script>
+    /**
+     * ESTADO GLOBAL DO APLICATIVO
+     */
+    const appState = {
+      isRunning: false,
+      currentTab: 1,
+      subMode: 'A',
+      audioCtx: null,
+      micStream: null,
+      sourceNode: null,
+      highPassFilter: null,
+      lowPassFilter: null,
+      gainNode: null,
+      compressorNode: null,
+      pannerNode: null,
+      analyserNode: null,
+      destNode: null,
+      animationFrameId: null,
+      gainPercent: 200,
+      voiceBoostEnabled: true,
+      limiterEnabled: true,
+      stereoPan: 0,
+      peerConnection: null,
+      webrtcRole: null,
+      remoteStream: null
+    };
+
+    // Referências DOM
+    const dom = {
+      btnToggle: document.getElementById('btn-toggle-audio'),
+      btnToggleLabel: document.getElementById('btn-toggle-label'),
+      btnRefresh: document.getElementById('btn-refresh-devices'),
+      liveDot: document.getElementById('live-dot'),
+      liveText: document.getElementById('live-status-text'),
+      livePill: document.getElementById('live-status-pill'),
+      latencyDisplay: document.getElementById('latency-display'),
+      dbReadout: document.getElementById('db-readout'),
+      limiterIndicator: document.getElementById('limiter-indicator'),
+      canvas: document.getElementById('vu-canvas'),
+      canvasOverlay: document.getElementById('canvas-overlay-hint'),
+      selectMic: document.getElementById('select-mic'),
+      selectOutput: document.getElementById('select-output'),
+      sinkBadge: document.getElementById('sink-support-badge'),
+      sliderGain: document.getElementById('slider-gain'),
+      gainBadge: document.getElementById('gain-value-badge'),
+      gainSub: document.getElementById('gain-multiplier-sub'),
+      toggleVoice: document.getElementById('toggle-voice-boost'),
+      toggleLimiter: document.getElementById('toggle-limiter'),
+      sliderPan: document.getElementById('slider-pan'),
+      panReadout: document.getElementById('pan-readout'),
+      audioRouter: document.getElementById('output-audio-router'),
+      toastContainer: document.getElementById('toast-container')
+    };
+
+    /**
+     * SISTEMA DE NOTIFICAÇÕES (TOAST) - Substitui alert()
+     */
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-slate-800 border-slate-600 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+        warning: 'bg-amber-950/95 border-amber-500/60 text-amber-200',
+        error: 'bg-rose-950/95 border-rose-500/60 text-rose-200'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      dom.toastContainer.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4200);
+    }
+
+    /**
+     * ENUMERAÇÃO DE DISPOSITIVOS DE ÁUDIO (MICROFONES E SAÍDAS BLUETOOTH)
+     */
+    async function populateAudioDevices() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+          return;
+        }
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const currentMic = dom.selectMic.value;
+        const currentOut = dom.selectOutput.value;
+
+        dom.selectMic.innerHTML = '<option value="">Microfone Padrão do Sistema</option>';
+        dom.selectOutput.innerHTML = '<option value="">Saída Padrão (Fone Bluetooth Conectado)</option>';
+
+        let micCount = 1;
+        let outCount = 1;
+
+        devices.forEach(device => {
+          if (device.kind === 'audioinput') {
+            const opt = document.createElement('option');
+            opt.value = device.deviceId;
+            opt.textContent = device.label || `Microfone Externo / Interno ${micCount++}`;
+            dom.selectMic.appendChild(opt);
+          } else if (device.kind === 'audiooutput') {
+            const opt = document.createElement('option');
+            opt.value = device.deviceId;
+            opt.textContent = device.label || `Saída de Áudio ${outCount++}`;
+            dom.selectOutput.appendChild(opt);
+          }
+        });
+
+        if (currentMic) dom.selectMic.value = currentMic;
+        if (currentOut) dom.selectOutput.value = currentOut;
+
+        // Verifica suporte a setSinkId para escolha explícita de saída
+        if (typeof dom.audioRouter.setSinkId === 'function') {
+          dom.sinkBadge.textContent = 'Seletor Ativo';
+          dom.sinkBadge.className = 'text-[10px] font-mono text-cyan-400';
+        } else {
+          dom.sinkBadge.textContent = 'Gerenciado pelo Sistema';
+          dom.sinkBadge.className = 'text-[10px] font-mono text-slate-400';
+        }
+      } catch (err) {
+        console.warn('Erro ao listar dispositivos:', err);
+      }
+    }
+
+    /**
+     * APLICAR DISPOSITIVO DE SAÍDA (setSinkId)
+     */
+    async function applyOutputDevice(sinkId) {
+      if (!sinkId) return;
+      if (typeof dom.audioRouter.setSinkId === 'function') {
+        try {
+          await dom.audioRouter.setSinkId(sinkId);
+          showToast('Saída de áudio atualizada para o dispositivo selecionado.', 'success');
+        } catch (err) {
+          showToast('Não foi possível trocar a saída pelo navegador. Verifique o Bluetooth do sistema.', 'warning');
+        }
+      } else {
+        showToast('No seu navegador (ex: Safari/iOS), o áudio vai automaticamente para o fone Bluetooth pareado.', 'info');
+      }
+    }
+
+    /**
+     * INICIAR OU PARAR O MOTOR DE ÁUDIO WEB AUDIO API
+     */
+    async function toggleAudioEngine() {
+      if (appState.isRunning) {
+        stopAudioEngine();
+      } else {
+        await startAudioEngine();
+      }
+    }
+
+    async function startAudioEngine() {
+      try {
+        const selectedMicId = dom.selectMic.value;
+        const echoCancellation = document.getElementById('chk-echo').checked;
+        const noiseSuppression = document.getElementById('chk-noise').checked;
+        const autoGainControl = document.getElementById('chk-agc').checked;
+
+        const constraints = {
+          audio: {
+            deviceId: selectedMicId ? { exact: selectedMicId } : undefined,
+            echoCancellation: echoCancellation,
+            noiseSuppression: noiseSuppression,
+            autoGainControl: autoGainControl,
+            latency: 0.01 // Solicita menor latência possível ao driver
+          },
+          video: false
+        };
+
+        // Se estiver no Sub-modo B como Receptor WebRTC e já tiver stream remoto, usa ele
+        if (appState.webrtcRole === 'receiver' && appState.remoteStream) {
+          appState.micStream = appState.remoteStream;
+        } else {
+          appState.micStream = await navigator.mediaDevices.getUserMedia(constraints);
+        }
+
+        // Atualiza lista de nomes de dispositivos após permissão concedida
+        await populateAudioDevices();
+
+        // Cria contexto de áudio otimizado para baixa latência interativa
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        appState.audioCtx = new AudioContextClass({ latencyHint: 'interactive' });
+
+        if (appState.audioCtx.state === 'suspended') {
+          await appState.audioCtx.resume();
+        }
+
+        // Nós de Processamento DSP
+        appState.sourceNode = appState.audioCtx.createMediaStreamSource(appState.micStream);
+
+        // 1. Filtro Passa-Alta (300Hz) - Corta graves de ar-condicionado, motor e vento
+        appState.highPassFilter = appState.audioCtx.createBiquadFilter();
+        appState.highPassFilter.type = 'highpass';
+        appState.highPassFilter.frequency.value = appState.voiceBoostEnabled ? 300 : 20;
+        appState.highPassFilter.Q.value = 0.7;
+
+        // 2. Filtro Passa-Baixa (3400Hz) - Corta chiados agudos fora da faixa vocal
+        appState.lowPassFilter = appState.audioCtx.createBiquadFilter();
+        appState.lowPassFilter.type = 'lowpass';
+        appState.lowPassFilter.frequency.value = appState.voiceBoostEnabled ? 3400 : 20000;
+        appState.lowPassFilter.Q.value = 0.7;
+
+        // 3. Amplificador de Ganho (100% a 500% -> 1.0 a 5.0)
+        appState.gainNode = appState.audioCtx.createGain();
+        appState.gainNode.gain.value = appState.gainPercent / 100;
+
+        // 4. Compressor / Limiter de Proteção Auditiva
+        appState.compressorNode = appState.audioCtx.createDynamicsCompressor();
+        updateCompressorSettings();
+
+        // 5. Balanço Estéreo (L / R)
+        appState.pannerNode = appState.audioCtx.createStereoPanner();
+        appState.pannerNode.pan.value = appState.stereoPan;
+
+        // 6. Analisador para o VU Meter
+        appState.analyserNode = appState.audioCtx.createAnalyser();
+        appState.analyserNode.fftSize = 512;
+        appState.analyserNode.smoothingTimeConstant = 0.75;
+
+        // Conecta a cadeia de áudio:
+        // Mic -> HighPass -> LowPass -> Gain -> Compressor -> Panner -> Analyser -> Saída
+        appState.sourceNode.connect(appState.highPassFilter);
+        appState.highPassFilter.connect(appState.lowPassFilter);
+        appState.lowPassFilter.connect(appState.gainNode);
+        appState.gainNode.connect(appState.compressorNode);
+        appState.compressorNode.connect(appState.pannerNode);
+        appState.pannerNode.connect(appState.analyserNode);
+
+        // Roteamento de saída: se o navegador suportar setSinkId e houver dispositivo escolhido, usa MediaStreamDestination
+        if (typeof dom.audioRouter.setSinkId === 'function' && dom.selectOutput.value) {
+          appState.destNode = appState.audioCtx.createMediaStreamDestination();
+          appState.analyserNode.connect(appState.destNode);
+          dom.audioRouter.srcObject = appState.destNode.stream;
+          await applyOutputDevice(dom.selectOutput.value);
+          await dom.audioRouter.play();
+        } else {
+          appState.analyserNode.connect(appState.audioCtx.destination);
+        }
+
+        // Atualiza UI para estado ATIVO
+        appState.isRunning = true;
+        updateRunningUI(true);
+        startVisualizerLoop();
+        showToast('Amplificação ativa! Ajuste o ganho conforme necessário.', 'success');
+
+      } catch (err) {
+        console.error('Erro ao iniciar áudio:', err);
+        let msg = 'Não foi possível acessar o microfone. Verifique as permissões do navegador.';
+        if (err.name === 'NotAllowedError') {
+          msg = 'Permissão de microfone negada. Libere o acesso ao microfone na barra de endereço do navegador.';
+        } else if (err.name === 'NotFoundError') {
+          msg = 'Nenhum microfone encontrado neste dispositivo.';
+        }
+        showToast(msg, 'error');
+        stopAudioEngine();
+      }
+    }
+
+    function stopAudioEngine() {
+      if (appState.animationFrameId) {
+        cancelAnimationFrame(appState.animationFrameId);
+        appState.animationFrameId = null;
+      }
+
+      if (appState.micStream && appState.webrtcRole !== 'receiver') {
+        appState.micStream.getTracks().forEach(track => track.stop());
+      }
+      appState.micStream = null;
+
+      if (appState.audioCtx) {
+        appState.audioCtx.close().catch(() => {});
+        appState.audioCtx = null;
+      }
+
+      dom.audioRouter.srcObject = null;
+      appState.isRunning = false;
+      updateRunningUI(false);
+      clearCanvas();
+    }
+
+    function updateRunningUI(running) {
+      if (running) {
+        dom.btnToggle.className = 'relative flex-1 sm:flex-initial flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl font-bold text-sm sm:text-base bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-950/50 transition active:scale-98 active-pulse';
+        dom.btnToggleLabel.textContent = 'Parar Captação';
+        dom.liveDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping';
+        dom.liveText.textContent = 'AO VIVO';
+        dom.livePill.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-xs font-bold text-emerald-300';
+        dom.canvasOverlay.classList.add('hidden');
+
+        // Calcula latência estimada (AudioContext + overhead Bluetooth típico)
+        const baseLat = appState.audioCtx && appState.audioCtx.baseLatency ? Math.round(appState.audioCtx.baseLatency * 1000) : 15;
+        const btOverhead = 110; // Latência típica SBC/AAC Bluetooth TWS
+        dom.latencyDisplay.textContent = `~${baseLat + btOverhead} ms`;
+      } else {
+        dom.btnToggle.className = 'relative flex-1 sm:flex-initial flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl font-bold text-sm sm:text-base bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/50 transition active:scale-98';
+        dom.btnToggleLabel.textContent = 'Ativar Amplificação';
+        dom.liveDot.className = 'w-2.5 h-2.5 rounded-full bg-slate-600';
+        dom.liveText.textContent = 'Em Espera';
+        dom.livePill.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900 border border-slate-700 text-xs font-medium text-slate-400';
+        dom.canvasOverlay.classList.remove('hidden');
+        dom.dbReadout.textContent = '-60.0';
+        dom.latencyDisplay.textContent = '-- ms';
+        dom.limiterIndicator.classList.add('hidden');
+      }
+    }
+
+    /**
+     * CONTROLES DSP EM TEMPO REAL
+     */
+    function updateGain(val) {
+      appState.gainPercent = Number(val);
+      const mult = (appState.gainPercent / 100).toFixed(1);
+      dom.gainBadge.textContent = `${appState.gainPercent}%`;
+      dom.gainSub.textContent = `(${mult}x)`;
+
+      if (appState.gainPercent >= 350) {
+        dom.gainBadge.className = 'font-mono text-xl sm:text-2xl font-extrabold text-amber-400';
+      } else {
+        dom.gainBadge.className = 'font-mono text-xl sm:text-2xl font-extrabold text-emerald-400';
+      }
+
+      if (appState.gainNode && appState.audioCtx) {
+        appState.gainNode.gain.setTargetAtTime(appState.gainPercent / 100, appState.audioCtx.currentTime, 0.03);
+      }
+    }
+
+    function setGainPreset(val) {
+      dom.sliderGain.value = val;
+      updateGain(val);
+    }
+
+    function updateVoiceBoost(enabled) {
+      appState.voiceBoostEnabled = enabled;
+      if (appState.highPassFilter && appState.lowPassFilter && appState.audioCtx) {
+        const now = appState.audioCtx.currentTime;
+        appState.highPassFilter.frequency.setTargetAtTime(enabled ? 300 : 20, now, 0.05);
+        appState.lowPassFilter.frequency.setTargetAtTime(enabled ? 3400 : 20000, now, 0.05);
+      }
+    }
+
+    function updateCompressorSettings() {
+      if (!appState.compressorNode || !appState.audioCtx) return;
+      const now = appState.audioCtx.currentTime;
+      if (appState.limiterEnabled) {
+        // Limiter rigoroso para proteger contra picos repentinos
+        appState.compressorNode.threshold.setTargetAtTime(-16, now, 0.02);
+        appState.compressorNode.knee.setTargetAtTime(6, now, 0.02);
+        appState.compressorNode.ratio.setTargetAtTime(16, now, 0.02);
+        appState.compressorNode.attack.setTargetAtTime(0.003, now, 0.02);
+        appState.compressorNode.release.setTargetAtTime(0.15, now, 0.02);
+      } else {
+        // Bypass suave
+        appState.compressorNode.threshold.setTargetAtTime(0, now, 0.02);
+        appState.compressorNode.ratio.setTargetAtTime(1, now, 0.02);
+      }
+    }
+
+    function setStereoPan(panVal) {
+      appState.stereoPan = Number(panVal);
+      dom.sliderPan.value = appState.stereoPan;
+
+      if (appState.stereoPan === -1) {
+        dom.panReadout.textContent = 'Só Esquerdo (L)';
+      } else if (appState.stereoPan === 1) {
+        dom.panReadout.textContent = 'Só Direito (R)';
+      } else if (appState.stereoPan === 0) {
+        dom.panReadout.textContent = 'Centro (L + R)';
+      } else {
+        dom.panReadout.textContent = appState.stereoPan < 0 ? `Esq (${appState.stereoPan})` : `Dir (+${appState.stereoPan})`;
+      }
+
+      // Destaque nos botões rápidos L / L+R / R
+      const activeClass = 'py-3.5 px-3 rounded-xl bg-cyan-600/20 border-2 border-cyan-500 text-center transition';
+      const inactiveClass = 'py-3.5 px-3 rounded-xl bg-tactical-card border border-tactical-border hover:border-cyan-500/50 text-center transition';
+      document.getElementById('pan-left').className = appState.stereoPan === -1 ? activeClass : inactiveClass;
+      document.getElementById('pan-center').className = appState.stereoPan === 0 ? activeClass : inactiveClass;
+      document.getElementById('pan-right').className = appState.stereoPan === 1 ? activeClass : inactiveClass;
+
+      if (appState.pannerNode && appState.audioCtx) {
+        appState.pannerNode.pan.setTargetAtTime(appState.stereoPan, appState.audioCtx.currentTime, 0.03);
+      }
+    }
+
+    /**
+     * VU METER & VISUALIZADOR DE ESPECTRO EM TEMPO REAL (CANVAS RESPONSIVO)
+     */
+    function resizeCanvas() {
+      const rect = dom.canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      dom.canvas.width = rect.width * dpr;
+      dom.canvas.height = rect.height * dpr;
+      const ctx = dom.canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      if (!appState.isRunning) clearCanvas();
+    }
+
+    function clearCanvas() {
+      const rect = dom.canvas.parentElement.getBoundingClientRect();
+      const ctx = dom.canvas.getContext('2d');
+      ctx.clearRect(0, 0, rect.width, rect.height);
+
+      // Grade sutil de fundo
+      ctx.strokeStyle = 'rgba(36, 48, 71, 0.45)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < rect.width; x += 24) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, rect.height);
+        ctx.stroke();
+      }
+    }
+
+    function startVisualizerLoop() {
+      const bufferLength = appState.analyserNode.frequencyBinCount;
+      const timeData = new Uint8Array(bufferLength);
+      const freqData = new Uint8Array(bufferLength);
+
+      function render() {
+        if (!appState.isRunning) return;
+        appState.animationFrameId = requestAnimationFrame(render);
+
+        appState.analyserNode.getByteTimeDomainData(timeData);
+        appState.analyserNode.getByteFrequencyData(freqData);
+
+        // Cálculo RMS para decibéis (dBFS)
+        let sumSquares = 0;
+        for (let i = 0; i < bufferLength; i++) {
+          const normalized = (timeData[i] - 128) / 128;
+          sumSquares += normalized * normalized;
+        }
+        const rms = Math.sqrt(sumSquares / bufferLength);
+        const db = rms > 0.0001 ? Math.max(-60, Math.min(0, 20 * Math.log10(rms))) : -60;
+        dom.dbReadout.textContent = db.toFixed(1);
+
+        // Indicador visual quando o Limiter está reduzindo ganho
+        if (appState.compressorNode && appState.compressorNode.reduction < -2.5 && appState.limiterEnabled) {
+          dom.limiterIndicator.classList.remove('hidden');
+        } else {
+          dom.limiterIndicator.classList.add('hidden');
+        }
+
+        // Desenho no Canvas
+        const rect = dom.canvas.parentElement.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+        const ctx = dom.canvas.getContext('2d');
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Barras de espectro de frequência
+        const barCount = Math.min(64, Math.floor(w / 6));
+        const barWidth = (w / barCount) - 2;
+
+        for (let i = 0; i < barCount; i++) {
+          const freqIdx = Math.floor((i / barCount) * (bufferLength * 0.65));
+          const val = freqData[freqIdx] / 255;
+          const barHeight = Math.max(3, val * (h - 22));
+
+          // Cor dinâmica conforme intensidade (Verde -> Ciano -> Âmbar/Vermelho)
+          if (val > 0.82) {
+            ctx.fillStyle = '#ef4444';
+          } else if (val > 0.62) {
+            ctx.fillStyle = '#f59e0b';
+          } else {
+            ctx.fillStyle = appState.voiceBoostEnabled ? '#10b981' : '#06b6d4';
+          }
+
+          const x = i * (barWidth + 2) + 1;
+          const y = h - barHeight - 12;
+          ctx.beginPath();
+          ctx.roundRect(x, y, barWidth, barHeight, 3);
+          ctx.fill();
+        }
+
+        // Barra horizontal VU Meter na base
+        const levelNorm = Math.max(0, Math.min(1, (db + 60) / 60));
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, h - 7, w, 7);
+
+        const grad = ctx.createLinearGradient(0, 0, w, 0);
+        grad.addColorStop(0, '#10b981');
+        grad.addColorStop(0.7, '#06b6d4');
+        grad.addColorStop(0.88, '#f59e0b');
+        grad.addColorStop(1, '#ef4444');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, h - 7, w * levelNorm, 7);
+      }
+
+      render();
+    }
+
+    /**
+     * NAVEGAÇÃO ENTRE ABAS E SUB-MODOS
+     */
+    function switchMainTab(tabNum) {
+      appState.currentTab = tabNum;
+      const tab1 = document.getElementById('tab-mode-1');
+      const tab2 = document.getElementById('tab-mode-2');
+      const panel1 = document.getElementById('panel-mode-1');
+      const panel2 = document.getElementById('panel-mode-2');
+
+      const activeTabStyle = 'flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2.5 py-3 px-3 rounded-xl font-semibold text-xs sm:text-sm bg-emerald-600 text-white shadow transition';
+      const inactiveTabStyle = 'flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2.5 py-3 px-3 rounded-xl font-semibold text-xs sm:text-sm text-slate-400 hover:text-white hover:bg-tactical-card transition';
+
+      if (tabNum === 1) {
+        tab1.className = activeTabStyle;
+        tab2.className = inactiveTabStyle;
+        panel1.classList.remove('hidden');
+        panel2.classList.add('hidden');
+      } else {
+        tab1.className = inactiveTabStyle;
+        tab2.className = activeTabStyle;
+        panel1.classList.add('hidden');
+        panel2.classList.remove('hidden');
+      }
+    }
+
+    function switchSubMode(mode) {
+      appState.subMode = mode;
+      const btnA = document.getElementById('btn-submode-a');
+      const btnB = document.getElementById('btn-submode-b');
+      const subA = document.getElementById('subpanel-a');
+      const subB = document.getElementById('subpanel-b');
+
+      if (mode === 'A') {
+        btnA.className = 'p-3.5 rounded-xl border-2 border-cyan-500 bg-cyan-500/10 text-left transition';
+        btnB.className = 'p-3.5 rounded-xl border border-tactical-border bg-tactical-card hover:border-slate-600 text-left transition';
+        subA.classList.remove('hidden');
+        subB.classList.add('hidden');
+      } else {
+        btnA.className = 'p-3.5 rounded-xl border border-tactical-border bg-tactical-card hover:border-slate-600 text-left transition';
+        btnB.className = 'p-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-500/10 text-left transition';
+        subA.classList.add('hidden');
+        subB.classList.remove('hidden');
+      }
+    }
+
+    /**
+     * MODO 2B: PONTE WEBRTC PEER-TO-PEER (SEM SERVIDOR EXTERNO)
+     */
+    const rtcConfig = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    };
+
+    function updateWebRTCBadge(text, colorClass) {
+      const badge = document.getElementById('webrtc-state-badge');
+      badge.textContent = text;
+      badge.className = `self-start sm:self-auto text-xs font-mono px-2.5 py-1 rounded-full border ${colorClass}`;
+    }
+
+    async function setupWebRTCRole(role) {
+      resetWebRTC(false);
+      appState.webrtcRole = role;
+
+      document.getElementById('webrtc-signaling-box').classList.remove('hidden');
+      const txFlow = document.getElementById('tx-flow');
+      const rxFlow = document.getElementById('rx-flow');
+
+      appState.peerConnection = new RTCPeerConnection(rtcConfig);
+
+      appState.peerConnection.onconnectionstatechange = () => {
+        const state = appState.peerConnection.connectionState;
+        if (state === 'connected') {
+          updateWebRTCBadge('Conectado P2P', 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40');
+          showToast('Ponte P2P conectada com sucesso!', 'success');
+        } else if (state === 'disconnected' || state === 'failed') {
+          updateWebRTCBadge('Desconectado', 'bg-rose-500/20 text-rose-300 border-rose-500/40');
+        }
+      };
+
+      if (role === 'transmitter') {
+        txFlow.classList.remove('hidden');
+        rxFlow.classList.add('hidden');
+        updateWebRTCBadge('Aguardando Receptor...', 'bg-amber-500/20 text-amber-300 border-amber-500/40');
+
+        try {
+          const selectedMicId = dom.selectMic.value;
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              deviceId: selectedMicId ? { exact: selectedMicId } : undefined,
+              echoCancellation: true,
+              noiseSuppression: true
+            }
+          });
+          appState.micStream = stream;
+          stream.getTracks().forEach(track => appState.peerConnection.addTrack(track, stream));
+
+          const offerOut = document.getElementById('tx-offer-out');
+          offerOut.value = 'Coletando rota de rede (aguarde 2s)...';
+
+          appState.peerConnection.onicecandidate = (e) => {
+            if (!e.candidate) {
+              // ICE gathering concluído
+              const encoded = btoa(JSON.stringify(appState.peerConnection.localDescription));
+              offerOut.value = encoded;
+              showToast('Código de Oferta pronto! Copie e envie ao outro dispositivo.', 'success');
+            }
+          };
+
+          const offer = await appState.peerConnection.createOffer();
+          await appState.peerConnection.setLocalDescription(offer);
+
+        } catch (err) {
+          showToast('Erro ao acessar microfone para transmissão P2P.', 'error');
+        }
+
+      } else if (role === 'receiver') {
+        txFlow.classList.add('hidden');
+        rxFlow.classList.remove('hidden');
+        updateWebRTCBadge('Modo Receptor', 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40');
+
+        appState.peerConnection.ontrack = async (event) => {
+          appState.remoteStream = event.streams[0];
+          showToast('Áudio remoto recebido! Iniciando amplificação...', 'success');
+          if (appState.isRunning) stopAudioEngine();
+          await startAudioEngine();
+        };
+      }
+    }
+
+    async function processReceiverOffer() {
+      try {
+        const raw = document.getElementById('rx-offer-in').value.trim();
+        if (!raw) {
+          showToast('Cole primeiro o Código de Oferta vindo do outro aparelho.', 'warning');
+          return;
+        }
+        const offerDesc = JSON.parse(atob(raw));
+        await appState.peerConnection.setRemoteDescription(new RTCSessionDescription(offerDesc));
+
+        const answerOut = document.getElementById('rx-answer-out');
+        document.getElementById('rx-answer-container').classList.remove('hidden');
+        answerOut.value = 'Gerando resposta...';
+
+        appState.peerConnection.onicecandidate = (e) => {
+          if (!e.candidate) {
+            answerOut.value = btoa(JSON.stringify(appState.peerConnection.localDescription));
+            showToast('Resposta gerada! Copie e envie de volta ao microfone.', 'success');
+          }
+        };
+
+        const answer = await appState.peerConnection.createAnswer();
+        await appState.peerConnection.setLocalDescription(answer);
+      } catch (err) {
+        showToast('Código de Oferta inválido. Verifique se copiou completo.', 'error');
+      }
+    }
+
+    async function finalizeTransmitter() {
+      try {
+        const raw = document.getElementById('tx-answer-in').value.trim();
+        if (!raw) {
+          showToast('Cole o Código de Resposta gerado pelo receptor.', 'warning');
+          return;
+        }
+        const answerDesc = JSON.parse(atob(raw));
+        await appState.peerConnection.setRemoteDescription(new RTCSessionDescription(answerDesc));
+        showToast('Conectando áudio ao receptor...', 'info');
+      } catch (err) {
+        showToast('Código de Resposta inválido.', 'error');
+      }
+    }
+
+    function resetWebRTC(hideBox = true) {
+      if (appState.peerConnection) {
+        appState.peerConnection.close();
+        appState.peerConnection = null;
+      }
+      appState.webrtcRole = null;
+      appState.remoteStream = null;
+      updateWebRTCBadge('Desconectado', 'bg-slate-800 text-slate-300 border-slate-700');
+      if (hideBox) {
+        document.getElementById('webrtc-signaling-box').classList.add('hidden');
+      }
+    }
+
+    /**
+     * UTILITÁRIO DE CÓPIA COMPATÍVEL COM IFRAME / MOBILE
+     */
+    function copyField(elementId) {
+      const el = document.getElementById(elementId);
+      if (!el || !el.value) return;
+      el.select();
+      el.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('Código copiado para a área de transferência!', 'success');
+      } catch (err) {
+        showToast('Selecione o texto e copie manualmente.', 'warning');
+      }
+    }
+
+    /**
+     * INICIALIZAÇÃO E LISTENERS
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeCanvas();
+      populateAudioDevices();
+
+      dom.btnToggle.addEventListener('click', toggleAudioEngine);
+      dom.btnRefresh.addEventListener('click', async () => {
+        await populateAudioDevices();
+        showToast('Lista de dispositivos de áudio atualizada.', 'info');
+      });
+
+      dom.sliderGain.addEventListener('input', (e) => updateGain(e.target.value));
+      dom.toggleVoice.addEventListener('change', (e) => updateVoiceBoost(e.target.checked));
+      dom.toggleLimiter.addEventListener('change', (e) => {
+        appState.limiterEnabled = e.target.checked;
+        updateCompressorSettings();
+      });
+
+      dom.sliderPan.addEventListener('input', (e) => setStereoPan(e.target.value));
+
+      dom.selectMic.addEventListener('change', () => {
+        if (appState.isRunning) {
+          stopAudioEngine();
+          startAudioEngine();
+        }
+      });
+
+      dom.selectOutput.addEventListener('change', (e) => {
+        applyOutputDevice(e.target.value);
+      });
+
+      if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+        navigator.mediaDevices.addEventListener('devicechange', populateAudioDevices);
+      }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+  </script>
+</body>
+</html>
